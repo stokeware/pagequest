@@ -4,6 +4,12 @@ import {
     type CampaignVisibility,
 } from '@prisma/client'
 
+import {
+    formatCampaignCalendarDate,
+    getCampaignDayEnd,
+    getCampaignDayStart,
+    isValidTimeZone,
+} from '@/lib/campaign-dates'
 import { deriveCampaignStatus } from '@/lib/campaign-domain'
 
 export class CampaignAdminError extends Error {
@@ -109,9 +115,16 @@ export function parseCampaignFormValues(
     formData: FormData
 ): CampaignFormValues {
     const name = getRequiredString(formData, 'name', 'missing-name')
-    const timezone = getRequiredString(formData, 'timezone', 'missing-timezone')
-    const startAt = getRequiredDate(formData, 'startAt', 'missing-start-at')
-    const endAt = getRequiredDate(formData, 'endAt', 'missing-end-at')
+    const timezone = getRequiredTimeZone(formData)
+    const startAt = getRequiredDate(
+        formData,
+        'startAt',
+        'missing-start-at',
+        (date) => getCampaignDayStart(date, timezone)
+    )
+    const endAt = getRequiredDate(formData, 'endAt', 'missing-end-at', (date) =>
+        getCampaignDayEnd(date, timezone)
+    )
 
     assertValidCampaignWindow(startAt, endAt)
 
@@ -170,21 +183,57 @@ export function prepareCampaignCreateValues(
 
 export function prepareCampaignUpdateValues({
     archivedAt,
+    currentEndAt,
     formValues,
     now,
     publishedAt,
 }: {
     archivedAt: Date | null
+    currentEndAt?: Date
     formValues: CampaignFormValues
     now?: Date
     publishedAt: Date | null
 }): CampaignWriteValues {
     return finalizeCampaignWriteValues({
         archivedAt,
-        formValues,
+        formValues: {
+            ...formValues,
+            endAt: keepEndedCampaignEnd({
+                currentEndAt,
+                formValues,
+                now: now ?? new Date(),
+            }),
+        },
         now,
         publishedAt: publishedAt ?? now ?? new Date(),
     })
+}
+
+// An ended campaign keeps its exact end time unless the admin picks a different end date,
+// so saving other settings does not reopen it until the end of that day.
+function keepEndedCampaignEnd({
+    currentEndAt,
+    formValues,
+    now,
+}: {
+    currentEndAt?: Date
+    formValues: CampaignFormValues
+    now: Date
+}) {
+    if (!currentEndAt || currentEndAt > now) {
+        return formValues.endAt
+    }
+
+    const currentEndDate = formatCampaignCalendarDate(
+        currentEndAt,
+        formValues.timezone
+    )
+    const submittedEndDate = formatCampaignCalendarDate(
+        formValues.endAt,
+        formValues.timezone
+    )
+
+    return currentEndDate === submittedEndDate ? currentEndAt : formValues.endAt
 }
 
 export function prepareCampaignPublishValues({
@@ -510,10 +559,24 @@ function getOptionalString(formData: FormData, fieldName: string) {
     return trimmedValue.length > 0 ? trimmedValue : null
 }
 
+function getRequiredTimeZone(formData: FormData) {
+    const timezone = getRequiredString(formData, 'timezone', 'missing-timezone')
+
+    if (!isValidTimeZone(timezone)) {
+        throw new CampaignAdminError(
+            'invalid-timezone',
+            'timezone must be a valid IANA time zone.'
+        )
+    }
+
+    return timezone
+}
+
 function getRequiredDate(
     formData: FormData,
     fieldName: string,
-    missingErrorCode: string
+    missingErrorCode: string,
+    toCalendarBoundary: (date: string) => Date | null
 ) {
     const value = getOptionalString(formData, fieldName)
 
@@ -525,9 +588,9 @@ function getRequiredDate(
     }
 
     if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
-        const parsedDate = new Date(`${value}T12:00:00.000Z`)
+        const parsedDate = toCalendarBoundary(value)
 
-        if (Number.isNaN(parsedDate.getTime())) {
+        if (!parsedDate) {
             throw new CampaignAdminError(
                 `invalid-${fieldName}`,
                 `${fieldName} must be a valid date.`

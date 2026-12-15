@@ -83,7 +83,7 @@ describe('campaign admin helpers', () => {
         expect(values.challengeCategoryBonuses).toBe(Prisma.DbNull)
     })
 
-    it('normalizes date-only values to noon utc and stores epic read bonus', () => {
+    it('normalizes date-only values to whole days in the campaign time zone and stores epic read bonus', () => {
         const values = parseCampaignFormValues(
             buildCampaignFormData({
                 endAt: '2026-05-30',
@@ -92,8 +92,8 @@ describe('campaign admin helpers', () => {
             })
         )
 
-        expect(values.startAt.toISOString()).toBe('2026-05-01T12:00:00.000Z')
-        expect(values.endAt.toISOString()).toBe('2026-05-30T12:00:00.000Z')
+        expect(values.startAt.toISOString()).toBe('2026-05-01T05:00:00.000Z')
+        expect(values.endAt.toISOString()).toBe('2026-05-31T04:59:59.999Z')
         expect(values.challengeCategoryBonuses).toEqual({
             epicReadPageMultiplier: '2.5',
         })
@@ -102,6 +102,46 @@ describe('campaign admin helpers', () => {
                 values.challengeCategoryBonuses as Prisma.JsonObject
             )?.toString()
         ).toBe('2.5')
+    })
+
+    it('keeps a single-day campaign open for that whole day', () => {
+        const values = parseCampaignFormValues(
+            buildCampaignFormData({
+                endAt: '2026-12-16',
+                startAt: '2026-12-16',
+            })
+        )
+
+        expect(values.startAt.toISOString()).toBe('2026-12-16T06:00:00.000Z')
+        expect(values.endAt.toISOString()).toBe('2026-12-17T05:59:59.999Z')
+    })
+
+    it('rejects an unknown time zone', () => {
+        expect(() =>
+            parseCampaignFormValues(
+                buildCampaignFormData({
+                    timezone: 'Mars/Olympus_Mons',
+                })
+            )
+        ).toThrowError(
+            expect.objectContaining<Partial<CampaignAdminError>>({
+                code: 'invalid-timezone',
+            })
+        )
+    })
+
+    it('rejects an impossible calendar date', () => {
+        expect(() =>
+            parseCampaignFormValues(
+                buildCampaignFormData({
+                    startAt: '2026-02-30',
+                })
+            )
+        ).toThrowError(
+            expect.objectContaining<Partial<CampaignAdminError>>({
+                code: 'invalid-startAt',
+            })
+        )
     })
 
     it('rejects an invalid campaign window', () => {
@@ -172,6 +212,68 @@ describe('campaign admin helpers', () => {
         expect(updatedValues.publishedAt?.toISOString()).toBe(
             '2026-04-20T09:00:00.000Z'
         )
+    })
+
+    it('keeps the exact end time of an ended campaign when its end date is unchanged', () => {
+        const endedAt = new Date('2026-12-20T21:15:00.000Z')
+        const formValues = parseCampaignFormValues(
+            buildCampaignFormData({
+                endAt: '2026-12-20',
+                startAt: '2026-12-16',
+            })
+        )
+        const updatedValues = prepareCampaignUpdateValues({
+            archivedAt: null,
+            currentEndAt: endedAt,
+            formValues,
+            now: new Date('2026-12-20T22:00:00.000Z'),
+            publishedAt: new Date('2026-12-01T09:00:00.000Z'),
+        })
+
+        expect(updatedValues.endAt).toBe(endedAt)
+        expect(updatedValues.status).toBe('COMPLETED')
+    })
+
+    it('uses a new end date when an admin extends an ended campaign', () => {
+        const formValues = parseCampaignFormValues(
+            buildCampaignFormData({
+                endAt: '2026-12-22',
+                startAt: '2026-12-16',
+            })
+        )
+        const updatedValues = prepareCampaignUpdateValues({
+            archivedAt: null,
+            currentEndAt: new Date('2026-12-20T21:15:00.000Z'),
+            formValues,
+            now: new Date('2026-12-20T22:00:00.000Z'),
+            publishedAt: new Date('2026-12-01T09:00:00.000Z'),
+        })
+
+        expect(updatedValues.endAt.toISOString()).toBe(
+            '2026-12-23T05:59:59.999Z'
+        )
+        expect(updatedValues.status).toBe('ACTIVE')
+    })
+
+    it('replaces the end time of a campaign that has not ended yet', () => {
+        const formValues = parseCampaignFormValues(
+            buildCampaignFormData({
+                endAt: '2027-01-15',
+                startAt: '2026-12-16',
+            })
+        )
+        const updatedValues = prepareCampaignUpdateValues({
+            archivedAt: null,
+            currentEndAt: new Date('2027-01-15T12:00:00.000Z'),
+            formValues,
+            now: new Date('2026-12-14T12:00:00.000Z'),
+            publishedAt: new Date('2026-12-01T09:00:00.000Z'),
+        })
+
+        expect(updatedValues.endAt.toISOString()).toBe(
+            '2027-01-16T05:59:59.999Z'
+        )
+        expect(updatedValues.status).toBe('SCHEDULED')
     })
 
     it('prepares publish and archive values from lifecycle state', () => {

@@ -34,6 +34,7 @@ export type LogProgressViewModel = {
     campaignChallenges: LogProgressCampaignChallenge[]
     campaignName: string
     isReadOnly: boolean
+    recommendationsEnabled: boolean
     progressScoring: {
         pointsPerBook: number
         pointsPerMinute: number
@@ -135,6 +136,7 @@ export function LogProgressScreen({
     initialActiveTab = 'progress',
     isReadOnly,
     progressScoring,
+    recommendationsEnabled,
     workspaceState,
 }: LogProgressScreenProps) {
     const router = useRouter()
@@ -706,23 +708,25 @@ export function LogProgressScreen({
                             <CardContent className='pt-6'>
                                 <form className='ui-form-shell'>
                                     <div className='grid gap-4'>
-                                        <FormField
-                                            label='Recommendation Book'
-                                            htmlFor='recommendation-challenge'
-                                        >
-                                            <Input
-                                                id='recommendation-challenge'
-                                                name='recommendationChallenge'
-                                                placeholder='Enter a book title'
-                                                disabled={isReadOnly}
-                                                value={recommendationTitle}
-                                                onChange={(event) => {
-                                                    setRecommendationTitle(
-                                                        event.target.value
-                                                    )
-                                                }}
-                                            />
-                                        </FormField>
+                                        {recommendationsEnabled ? (
+                                            <FormField
+                                                label='Recommendation Book'
+                                                htmlFor='recommendation-challenge'
+                                            >
+                                                <Input
+                                                    id='recommendation-challenge'
+                                                    name='recommendationChallenge'
+                                                    placeholder='Enter a book title'
+                                                    disabled={isReadOnly}
+                                                    value={recommendationTitle}
+                                                    onChange={(event) => {
+                                                        setRecommendationTitle(
+                                                            event.target.value
+                                                        )
+                                                    }}
+                                                />
+                                            </FormField>
+                                        ) : null}
 
                                         <FormField
                                             label='Personal Goal Book'

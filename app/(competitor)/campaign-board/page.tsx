@@ -5,6 +5,7 @@ import {
     personalGoalTemplateTitle,
     resolveChallengePageMinuteMultiplier,
     resolveChallengePointValue,
+    selectCompetitorCampaignChallenges,
     sortChallengesForCompetitorView,
 } from '@/lib/challenge-config'
 import { synchronizeDerivedCampaignStatuses } from '@/lib/campaign-status'
@@ -13,6 +14,7 @@ import {
     selectVisibleCompetitorCampaign,
 } from '@/lib/competitor-queries'
 import { getRoleAwareSession } from '@/lib/auth/session'
+import { enrollMemberInOpenCampaigns } from '@/lib/member-access'
 import { prisma } from '@/lib/prisma'
 
 import {
@@ -40,6 +42,7 @@ const defaultViewModel: LogProgressViewModel = {
     campaignChallenges: [],
     campaignName: 'Campaign assignment pending',
     isReadOnly: false,
+    recommendationsEnabled: false,
     progressScoring: {
         pointsPerBook: 0,
         pointsPerMinute: 0.75,
@@ -52,6 +55,10 @@ async function getLogProgressViewModel(
     userId: string | null
 ): Promise<LogProgressViewModel> {
     await synchronizeDerivedCampaignStatuses()
+
+    if (userId) {
+        await enrollMemberInOpenCampaigns(userId)
+    }
 
     const campaigns = await prisma.campaign.findMany({
         orderBy: {
@@ -82,6 +89,7 @@ async function getLogProgressViewModel(
                             'ADMIN',
                             'PERSONAL_GOAL_INSTANCE',
                             'RECOMMENDATION_INSTANCE',
+                            'RECOMMENDATION_TEMPLATE',
                         ],
                     },
                 },
@@ -125,6 +133,9 @@ async function getLogProgressViewModel(
     if (!campaign) {
         return defaultViewModel
     }
+
+    const { challenges: competitorChallenges, recommendationsEnabled } =
+        selectCompetitorCampaignChallenges(campaign.challenges)
 
     const participant = userId
         ? await prisma.campaignParticipant.findFirst({
@@ -178,7 +189,7 @@ async function getLogProgressViewModel(
         ? hydrateWorkspaceState({
               challengeSources: participant.challengeSources,
               challenges: filterChallengesForCompetitorView(
-                  campaign.challenges,
+                  competitorChallenges,
                   participant.id
               ),
               savedAt: participant.auditLogs[0]?.createdAt,
@@ -194,7 +205,7 @@ async function getLogProgressViewModel(
           })
         : new Set<string>()
     const visibleChallenges = filterChallengesForCompetitorView(
-        campaign.challenges,
+        competitorChallenges,
         participant?.id
     )
 
@@ -225,6 +236,7 @@ async function getLogProgressViewModel(
         campaignParticipantId: participant?.id ?? null,
         campaignName: campaign.name,
         isReadOnly: campaign.status === 'COMPLETED',
+        recommendationsEnabled,
         progressScoring: {
             pointsPerBook: Number(campaign.pointsPerBook.toString()),
             pointsPerMinute: Number(

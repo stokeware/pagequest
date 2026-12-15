@@ -151,6 +151,51 @@ export function filterChallengesForCompetitorView<
     })
 }
 
+// A competitor challenge template worth no points and no multiplier is turned off for the campaign.
+export function isCompetitorChallengeTemplateEnabled(
+    template:
+        | {
+              pageMinuteMultiplier: DecimalValue
+              pointValue: DecimalValue
+          }
+        | null
+        | undefined
+) {
+    if (!template) {
+        return false
+    }
+
+    return (
+        Number(decimalToString(template.pointValue)) !== 0 ||
+        Number(decimalToString(template.pageMinuteMultiplier)) !== 0
+    )
+}
+
+// Drops template rows, and recommendation instances when recommendations are turned off.
+export function selectCompetitorCampaignChallenges<
+    T extends {
+        kind: ChallengeKind
+        pageMinuteMultiplier: DecimalValue
+        pointValue: DecimalValue
+    },
+>(challenges: T[]) {
+    const recommendationsEnabled = isCompetitorChallengeTemplateEnabled(
+        challenges.find(
+            (challenge) => challenge.kind === 'RECOMMENDATION_TEMPLATE'
+        )
+    )
+
+    return {
+        challenges: challenges.filter(
+            (challenge) =>
+                !isTemplateChallengeKind(challenge.kind) &&
+                (recommendationsEnabled ||
+                    !isRecommendationChallengeKind(challenge.kind))
+        ),
+        recommendationsEnabled,
+    }
+}
+
 export function isRecommendationChallengeKind(kind: ChallengeKind) {
     return kind === 'RECOMMENDATION_INSTANCE'
 }
@@ -301,6 +346,16 @@ export async function syncParticipantChallengeSources(
             },
         },
     })
+
+    if (
+        !isCompetitorChallengeTemplateEnabled(templates.recommendationTemplate)
+    ) {
+        return {
+            personalGoalChallenge,
+            recommendationChallenge: null,
+            templates,
+        }
+    }
 
     const recommendationChallenge = await prismaClient.challenge.upsert({
         create: {

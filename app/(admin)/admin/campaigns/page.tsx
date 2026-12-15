@@ -4,6 +4,7 @@ import {
     Button,
     Card,
     CardContent,
+    CardDescription,
     CardHeader,
     CardTitle,
     EmptyState,
@@ -95,6 +96,8 @@ const errorDetailMessages: Record<string, string> = {
         'Book scoring must be a valid number that is zero or greater.',
     'invalid-points-per-page':
         'Page scoring must be a valid number that is zero or greater.',
+    'invalid-timezone':
+        'Choose a valid timezone for the campaign before saving.',
     'missing-campaign': 'Choose a valid campaign before saving.',
     'missing-challenge': 'Choose a valid challenge before running that action.',
     'missing-end-at': 'Choose an end date for the campaign.',
@@ -306,12 +309,18 @@ function NewCampaignButton({
             <input
                 type='hidden'
                 name='startAt'
-                value={formatCampaignDateInput(defaults.startAt)}
+                value={formatCampaignDateInput(
+                    defaults.startAt,
+                    defaults.timezone
+                )}
             />
             <input
                 type='hidden'
                 name='endAt'
-                value={formatCampaignDateInput(defaults.endAt)}
+                value={formatCampaignDateInput(
+                    defaults.endAt,
+                    defaults.timezone
+                )}
             />
             <input
                 type='hidden'
@@ -414,7 +423,8 @@ function CampaignSettingsForm({ campaign }: { campaign: CampaignSummary }) {
                                 name='startAt'
                                 type='date'
                                 defaultValue={formatCampaignDateInput(
-                                    campaign.startAt
+                                    campaign.startAt,
+                                    campaign.timezone
                                 )}
                             />
                         </FormField>
@@ -428,7 +438,8 @@ function CampaignSettingsForm({ campaign }: { campaign: CampaignSummary }) {
                                 name='endAt'
                                 type='date'
                                 defaultValue={formatCampaignDateInput(
-                                    campaign.endAt
+                                    campaign.endAt,
+                                    campaign.timezone
                                 )}
                             />
                         </FormField>
@@ -527,6 +538,10 @@ function CompetitorChallengesTable({
         <Card className='surface-card'>
             <CardHeader>
                 <CardTitle>Competitor Challenges</CardTitle>
+                <CardDescription>
+                    Set Recommendation points and multiplier to 0 to hide it
+                    from competitors.
+                </CardDescription>
             </CardHeader>
             <CardContent className='space-y-4'>
                 <form

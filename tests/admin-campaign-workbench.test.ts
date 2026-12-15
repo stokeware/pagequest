@@ -169,7 +169,19 @@ describe('admin campaign workbench helpers', () => {
 
     it('formats stored campaign dates for date inputs', () => {
         expect(
-            formatCampaignDateInput(new Date('2026-05-01T12:00:00.000Z'))
+            formatCampaignDateInput(
+                new Date('2026-05-01T12:00:00.000Z'),
+                'America/Chicago'
+            )
         ).toBe('2026-05-01')
+    })
+
+    it('formats campaign dates in the campaign time zone', () => {
+        expect(
+            formatCampaignDateInput(
+                new Date('2027-01-16T05:59:59.999Z'),
+                'America/Chicago'
+            )
+        ).toBe('2027-01-15')
     })
 })

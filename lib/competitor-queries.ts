@@ -17,6 +17,7 @@ import {
     resolveChallengePageMinuteMultiplier,
     resolveChallengePointValue,
 } from '@/lib/challenge-config'
+import { enrollMemberInOpenCampaigns } from '@/lib/member-access'
 import { prisma } from '@/lib/prisma'
 import { synchronizeDerivedCampaignStatuses } from '@/lib/campaign-status'
 import type { CampaignScoringRules } from '@/lib/campaign-domain'
@@ -206,6 +207,10 @@ export const getCompetitorCampaignContext = cache(
         userId: string | null
     ): Promise<CompetitorCampaignContextWithScoring | null> => {
         await synchronizeDerivedCampaignStatuses()
+
+        if (userId) {
+            await enrollMemberInOpenCampaigns(userId)
+        }
 
         const visibleCampaign = await getVisibleCompetitorCampaign()
 

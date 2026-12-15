@@ -51,6 +51,7 @@ describe('log progress competitor UI', () => {
                 campaignName='Spring Story Sprint'
                 initialActiveTab='challenges'
                 isReadOnly={false}
+                recommendationsEnabled
                 progressScoring={{
                     pointsPerBook: 0,
                     pointsPerMinute: 0.75,
@@ -90,6 +91,7 @@ describe('log progress competitor UI', () => {
                 campaignName='Campaign assignment pending'
                 initialActiveTab='challenges'
                 isReadOnly={false}
+                recommendationsEnabled
                 progressScoring={{
                     pointsPerBook: 0,
                     pointsPerMinute: 0.75,
@@ -108,6 +110,38 @@ describe('log progress competitor UI', () => {
             'No active challenges are attached to this campaign yet.'
         )
         expect(html).toContain('Save changes')
+    })
+
+    it('hides the recommendation book field when recommendations are turned off', () => {
+        const props = {
+            campaignDateRange: null,
+            campaignChallenges: [],
+            campaignParticipantId: 'participant-1',
+            campaignName: 'December Goal Quest',
+            initialActiveTab: 'challenges' as const,
+            isReadOnly: false,
+            progressScoring: {
+                pointsPerBook: 0,
+                pointsPerMinute: 0.75,
+                pointsPerPage: 1,
+            },
+            workspaceState: {
+                personalGoalTitle: '',
+                progressRows: [],
+                recommendationTitle: '',
+            },
+        }
+
+        const enabledHtml = renderToStaticMarkup(
+            <LogProgressScreen {...props} recommendationsEnabled />
+        )
+        const disabledHtml = renderToStaticMarkup(
+            <LogProgressScreen {...props} recommendationsEnabled={false} />
+        )
+
+        expect(enabledHtml).toContain('Recommendation Book')
+        expect(disabledHtml).not.toContain('Recommendation Book')
+        expect(disabledHtml).toContain('Personal Goal Book')
     })
 
     it('renders the editable progress table when the progress tab is active', () => {
@@ -139,6 +173,7 @@ describe('log progress competitor UI', () => {
                 campaignParticipantId='participant-1'
                 campaignName='Spring Story Sprint'
                 isReadOnly={false}
+                recommendationsEnabled
                 progressScoring={{
                     pointsPerBook: 0,
                     pointsPerMinute: 0.75,
@@ -185,6 +220,7 @@ describe('log progress competitor UI', () => {
                 campaignParticipantId='participant-1'
                 campaignName='Spring Story Sprint'
                 isReadOnly
+                recommendationsEnabled
                 progressScoring={{
                     pointsPerBook: 0,
                     pointsPerMinute: 0.75,

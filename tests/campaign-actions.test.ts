@@ -10,6 +10,7 @@ const campaignActionMocks = vi.hoisted(() => {
         throw error
     })
     const ensureCampaignChallengeTemplates = vi.fn()
+    const enrollAcceptedMembersInCampaign = vi.fn()
     const requireAdminActionUser = vi.fn()
     const transaction = {
         auditLog: {
@@ -32,6 +33,7 @@ const campaignActionMocks = vi.hoisted(() => {
     const prisma = {
         $transaction: vi.fn(),
         campaign: {
+            findFirst: vi.fn(),
             findUnique: vi.fn(),
         },
         campaignChallenge: {
@@ -45,6 +47,7 @@ const campaignActionMocks = vi.hoisted(() => {
     }
 
     return {
+        enrollAcceptedMembersInCampaign,
         ensureCampaignChallengeTemplates,
         prisma,
         redirect,
@@ -70,6 +73,11 @@ vi.mock('@/lib/prisma', () => ({
     prisma: campaignActionMocks.prisma,
 }))
 
+vi.mock('@/lib/member-access', () => ({
+    enrollAcceptedMembersInCampaign:
+        campaignActionMocks.enrollAcceptedMembersInCampaign,
+}))
+
 vi.mock('@/lib/challenge-config', () => ({
     ensureCampaignChallengeTemplates:
         campaignActionMocks.ensureCampaignChallengeTemplates,
@@ -83,6 +91,7 @@ import {
     deleteCampaignChallengeAction,
     endCampaignAction,
     saveCampaignChallengesAction,
+    updateCampaignAction,
     updateCompetitorChallengesAction,
 } from '@/app/(admin)/admin/campaigns/actions'
 
@@ -368,6 +377,60 @@ describe('admin campaign challenge actions', () => {
         expect(campaignActionMocks.redirect).toHaveBeenCalledWith(
             '/admin/campaigns?outcome=ended&selectedCampaignId=campaign-1'
         )
+    })
+
+    it('enrolls accepted members when a campaign settings save publishes it', async () => {
+        vi.useFakeTimers()
+        vi.setSystemTime(new Date('2026-12-14T18:00:00.000Z'))
+        campaignActionMocks.prisma.campaign.findUnique.mockResolvedValue({
+            archivedAt: null,
+            endAt: new Date('2027-01-15T12:00:00.000Z'),
+            id: 'campaign-dec',
+            publishedAt: null,
+            startAt: new Date('2026-12-16T12:00:00.000Z'),
+            status: 'DRAFT',
+        })
+        campaignActionMocks.prisma.campaign.findFirst.mockResolvedValue(null)
+
+        const formData = new FormData()
+        const fields = {
+            campaignId: 'campaign-dec',
+            endAt: '2027-01-15',
+            name: 'December Goal Quest',
+            pointsPerAudiobookMinute: '0.75',
+            pointsPerBook: '0',
+            pointsPerChallengeCompletion: '1',
+            pointsPerPage: '1',
+            startAt: '2026-12-16',
+            timezone: 'America/Chicago',
+        }
+        Object.entries(fields).forEach(([key, value]) =>
+            formData.set(key, value)
+        )
+
+        await expect(updateCampaignAction(formData)).rejects.toMatchObject({
+            digest: expect.stringContaining('outcome=updated'),
+        })
+
+        expect(
+            campaignActionMocks.transaction.campaign.update
+        ).toHaveBeenCalledWith({
+            data: expect.objectContaining({
+                endAt: new Date('2027-01-16T05:59:59.999Z'),
+                startAt: new Date('2026-12-16T06:00:00.000Z'),
+                status: 'SCHEDULED',
+            }),
+            where: {
+                id: 'campaign-dec',
+            },
+        })
+        expect(
+            campaignActionMocks.enrollAcceptedMembersInCampaign
+        ).toHaveBeenCalledWith(campaignActionMocks.transaction, {
+            campaignId: 'campaign-dec',
+            now: new Date('2026-12-14T18:00:00.000Z'),
+            status: 'SCHEDULED',
+        })
     })
 
     it('saves all campaign challenges and creates a new row entry', async () => {
