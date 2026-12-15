@@ -51,6 +51,7 @@ describe('log progress competitor UI', () => {
                 campaignName='Spring Story Sprint'
                 initialActiveTab='challenges'
                 isReadOnly={false}
+                progressOpensOn={null}
                 recommendationsEnabled
                 progressScoring={{
                     pointsPerBook: 0,
@@ -91,6 +92,7 @@ describe('log progress competitor UI', () => {
                 campaignName='Campaign assignment pending'
                 initialActiveTab='challenges'
                 isReadOnly={false}
+                progressOpensOn={null}
                 recommendationsEnabled
                 progressScoring={{
                     pointsPerBook: 0,
@@ -120,6 +122,7 @@ describe('log progress competitor UI', () => {
             campaignName: 'December Goal Quest',
             initialActiveTab: 'challenges' as const,
             isReadOnly: false,
+            progressOpensOn: null,
             progressScoring: {
                 pointsPerBook: 0,
                 pointsPerMinute: 0.75,
@@ -142,6 +145,61 @@ describe('log progress competitor UI', () => {
         expect(enabledHtml).toContain('Recommendation Book')
         expect(disabledHtml).not.toContain('Recommendation Book')
         expect(disabledHtml).toContain('Personal Goal Book')
+    })
+
+    it('opens on the challenges tab and locks progress before the campaign starts', () => {
+        const html = renderToStaticMarkup(
+            <LogProgressScreen
+                campaignDateRange='December 16 - January 15'
+                campaignChallenges={[]}
+                campaignParticipantId='participant-1'
+                campaignName='December Goal Quest'
+                isReadOnly={false}
+                progressOpensOn='December 16'
+                progressScoring={{
+                    pointsPerBook: 0,
+                    pointsPerMinute: 0.75,
+                    pointsPerPage: 1,
+                }}
+                recommendationsEnabled={false}
+                workspaceState={{
+                    personalGoalTitle: '',
+                    progressRows: [],
+                    recommendationTitle: '',
+                }}
+            />
+        )
+
+        expect(html).toContain('Reading progress opens on December 16.')
+        expect(html).toContain('Personal Goal Book')
+        expect(html).not.toMatch(/id="personal-goal-book"[^>]*disabled=""/)
+
+        const progressHtml = renderToStaticMarkup(
+            <LogProgressScreen
+                campaignDateRange='December 16 - January 15'
+                campaignChallenges={[]}
+                campaignParticipantId='participant-1'
+                campaignName='December Goal Quest'
+                initialActiveTab='progress'
+                isReadOnly={false}
+                progressOpensOn='December 16'
+                progressScoring={{
+                    pointsPerBook: 0,
+                    pointsPerMinute: 0.75,
+                    pointsPerPage: 1,
+                }}
+                recommendationsEnabled={false}
+                workspaceState={{
+                    personalGoalTitle: '',
+                    progressRows: [],
+                    recommendationTitle: '',
+                }}
+            />
+        )
+
+        expect(progressHtml).toMatch(
+            /<button[^>]*disabled=""[^>]*>New Book<\/button>/
+        )
     })
 
     it('renders the editable progress table when the progress tab is active', () => {
@@ -173,6 +231,7 @@ describe('log progress competitor UI', () => {
                 campaignParticipantId='participant-1'
                 campaignName='Spring Story Sprint'
                 isReadOnly={false}
+                progressOpensOn={null}
                 recommendationsEnabled
                 progressScoring={{
                     pointsPerBook: 0,
@@ -220,6 +279,7 @@ describe('log progress competitor UI', () => {
                 campaignParticipantId='participant-1'
                 campaignName='Spring Story Sprint'
                 isReadOnly
+                progressOpensOn={null}
                 recommendationsEnabled
                 progressScoring={{
                     pointsPerBook: 0,

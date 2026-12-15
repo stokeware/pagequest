@@ -42,6 +42,7 @@ const defaultViewModel: LogProgressViewModel = {
     campaignChallenges: [],
     campaignName: 'Campaign assignment pending',
     isReadOnly: false,
+    progressOpensOn: null,
     recommendationsEnabled: false,
     progressScoring: {
         pointsPerBook: 0,
@@ -236,6 +237,10 @@ async function getLogProgressViewModel(
         campaignParticipantId: participant?.id ?? null,
         campaignName: campaign.name,
         isReadOnly: campaign.status === 'COMPLETED',
+        progressOpensOn:
+            campaign.status !== 'COMPLETED' && new Date() < campaign.startAt
+                ? formatCampaignDay(campaign.startAt, campaign.timezone)
+                : null,
         recommendationsEnabled,
         progressScoring: {
             pointsPerBook: Number(campaign.pointsPerBook.toString()),
@@ -317,11 +322,13 @@ function hydrateWorkspaceState({
 }
 
 function formatCampaignDateRange(startAt: Date, endAt: Date, timezone: string) {
-    const formatter = new Intl.DateTimeFormat('en-US', {
+    return `${formatCampaignDay(startAt, timezone)} - ${formatCampaignDay(endAt, timezone)}`
+}
+
+function formatCampaignDay(value: Date, timezone: string) {
+    return new Intl.DateTimeFormat('en-US', {
         day: 'numeric',
         month: 'long',
         timeZone: timezone,
-    })
-
-    return `${formatter.format(startAt)} - ${formatter.format(endAt)}`
+    }).format(value)
 }

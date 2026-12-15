@@ -4,6 +4,7 @@ import {
     calculateCampaignWorkspaceTotals,
     emptyCampaignWorkspaceState,
     getCompletedCampaignWorkspaceBooks,
+    hasWorkspaceReadingProgress,
     normalizeCampaignWorkspaceRowCompletions,
     parseCampaignWorkspaceState,
     setCampaignWorkspaceRowCompletion,
@@ -172,5 +173,65 @@ describe('campaign workspace totals', () => {
         })
 
         expect(rows[0]?.completedAt).toBe('2026-05-06T12:00:00.000Z')
+    })
+})
+
+describe('workspace reading progress', () => {
+    const goalBookRow = {
+        bookName: 'Middlemarch',
+        challengeId: 'goal-1',
+        completed: false,
+        id: 'progress-row-personal-goal',
+        minutes: '',
+        pages: '',
+        rowType: 'PERSONAL_GOAL' as const,
+    }
+
+    function hasProgress(
+        rows: (
+            | typeof goalBookRow
+            | (Omit<typeof goalBookRow, 'rowType'> & { rowType: 'STANDARD' })
+        )[]
+    ) {
+        return hasWorkspaceReadingProgress({
+            personalGoalTitle: 'Middlemarch',
+            progressRows: rows,
+            recommendationTitle: '',
+        })
+    }
+
+    it('treats a goal book choice alone as no reading progress', () => {
+        expect(hasProgress([goalBookRow])).toBe(false)
+        expect(
+            hasProgress([
+                goalBookRow,
+                {
+                    ...goalBookRow,
+                    bookName: '',
+                    id: 'row-2',
+                    rowType: 'STANDARD',
+                },
+            ])
+        ).toBe(false)
+        expect(
+            hasProgress([{ ...goalBookRow, pages: '0', minutes: 'abc' }])
+        ).toBe(false)
+    })
+
+    it('detects pages, minutes, finished books and other books', () => {
+        expect(hasProgress([{ ...goalBookRow, pages: '12' }])).toBe(true)
+        expect(hasProgress([{ ...goalBookRow, minutes: '30' }])).toBe(true)
+        expect(hasProgress([{ ...goalBookRow, completed: true }])).toBe(true)
+        expect(
+            hasProgress([
+                goalBookRow,
+                {
+                    ...goalBookRow,
+                    bookName: 'Piranesi',
+                    id: 'row-2',
+                    rowType: 'STANDARD',
+                },
+            ])
+        ).toBe(true)
     })
 })

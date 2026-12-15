@@ -15,6 +15,7 @@ import { saveCampaignWorkspaceAction } from './actions'
 import {
     type CampaignWorkspaceState,
     type PersistedProgressRow,
+    workspaceSaveFailedMessage,
 } from './workspace-state'
 
 export type LogProgressCampaignChallenge = {
@@ -34,6 +35,7 @@ export type LogProgressViewModel = {
     campaignChallenges: LogProgressCampaignChallenge[]
     campaignName: string
     isReadOnly: boolean
+    progressOpensOn: string | null
     recommendationsEnabled: boolean
     progressScoring: {
         pointsPerBook: number
@@ -46,6 +48,11 @@ export type LogProgressViewModel = {
 export type ProgressRow = PersistedProgressRow
 
 type LogProgressTabId = 'challenges' | 'progress'
+
+const statusBannerClassName = [
+    'rounded-lg border border-[rgba(64,105,124,0.3)] bg-[rgba(64,105,124,0.1)] px-4 py-3',
+    'text-center text-sm font-medium text-foreground',
+].join(' ')
 
 const selectClassName = [
     'h-10 w-full rounded-[calc(var(--radius-lg)-2px)] border border-input bg-card/72 px-3 py-2',
@@ -133,8 +140,9 @@ export function LogProgressScreen({
     campaignParticipantId,
     campaignChallenges,
     campaignName,
-    initialActiveTab = 'progress',
+    initialActiveTab,
     isReadOnly,
+    progressOpensOn,
     progressScoring,
     recommendationsEnabled,
     workspaceState,
@@ -147,8 +155,10 @@ export function LogProgressScreen({
         campaignChallenges,
         workspaceState.personalGoalTitle
     )
-    const [activeTab, setActiveTab] =
-        useState<LogProgressTabId>(initialActiveTab)
+    const isProgressReadOnly = isReadOnly || progressOpensOn !== null
+    const [activeTab, setActiveTab] = useState<LogProgressTabId>(
+        initialActiveTab ?? (progressOpensOn ? 'challenges' : 'progress')
+    )
     const [recommendationTitle, setRecommendationTitle] = useState(
         workspaceState.recommendationTitle
     )
@@ -211,9 +221,15 @@ export function LogProgressScreen({
             const result = await saveCampaignWorkspaceAction({
                 campaignParticipantId,
                 workspaceState: currentWorkspaceState,
-            })
+            }).catch(() => null)
 
             setPendingSaveTarget(null)
+
+            if (!result) {
+                setSaveErrorMessage(workspaceSaveFailedMessage)
+
+                return
+            }
 
             if (result.outcome === 'error') {
                 setSaveErrorMessage(result.message)
@@ -330,7 +346,7 @@ export function LogProgressScreen({
                 aria-label={`Challenge ${row.id}`}
                 className={selectClassName}
                 disabled={
-                    isReadOnly ||
+                    isProgressReadOnly ||
                     availableChallenges.length === 0 ||
                     isPersonalGoalRow
                 }
@@ -407,7 +423,7 @@ export function LogProgressScreen({
                                 id={`${baseId}-${row.id}-book-card`}
                                 aria-label={`Book name ${row.id}`}
                                 placeholder='Enter a book title'
-                                disabled={isReadOnly}
+                                disabled={isProgressReadOnly}
                                 value={row.bookName}
                                 onChange={(event) =>
                                     handleBookNameChange(event.target.value)
@@ -432,7 +448,7 @@ export function LogProgressScreen({
                                 min='0'
                                 placeholder='0'
                                 type='number'
-                                disabled={isReadOnly}
+                                disabled={isProgressReadOnly}
                                 value={row.pages}
                                 onChange={(event) =>
                                     updateProgressRows((rows) =>
@@ -459,7 +475,7 @@ export function LogProgressScreen({
                                 min='0'
                                 placeholder='0'
                                 type='number'
-                                disabled={isReadOnly}
+                                disabled={isProgressReadOnly}
                                 value={row.minutes}
                                 onChange={(event) =>
                                     updateProgressRows((rows) =>
@@ -488,7 +504,7 @@ export function LogProgressScreen({
                                 aria-label={`Completed ${row.id}`}
                                 checked={row.completed}
                                 className={checkboxClassName}
-                                disabled={isReadOnly}
+                                disabled={isProgressReadOnly}
                                 type='checkbox'
                                 onChange={(event) =>
                                     updateProgressRows((rows) =>
@@ -510,7 +526,7 @@ export function LogProgressScreen({
                             Completed
                         </label>
 
-                        {isPersonalGoalRow || isReadOnly ? null : (
+                        {isPersonalGoalRow || isProgressReadOnly ? null : (
                             <Button
                                 type='button'
                                 variant='destructive'
@@ -537,7 +553,7 @@ export function LogProgressScreen({
                     <Input
                         aria-label={`Book name ${row.id}`}
                         placeholder='Enter a book title'
-                        disabled={isReadOnly}
+                        disabled={isProgressReadOnly}
                         value={row.bookName}
                         onChange={(event) =>
                             handleBookNameChange(event.target.value)
@@ -551,7 +567,7 @@ export function LogProgressScreen({
                         min='0'
                         placeholder='0'
                         type='number'
-                        disabled={isReadOnly}
+                        disabled={isProgressReadOnly}
                         value={row.pages}
                         onChange={(event) =>
                             updateProgressRows((rows) =>
@@ -574,7 +590,7 @@ export function LogProgressScreen({
                         min='0'
                         placeholder='0'
                         type='number'
-                        disabled={isReadOnly}
+                        disabled={isProgressReadOnly}
                         value={row.minutes}
                         onChange={(event) =>
                             updateProgressRows((rows) =>
@@ -597,7 +613,7 @@ export function LogProgressScreen({
                             aria-label={`Completed ${row.id}`}
                             checked={row.completed}
                             className={checkboxClassName}
-                            disabled={isReadOnly}
+                            disabled={isProgressReadOnly}
                             type='checkbox'
                             onChange={(event) =>
                                 updateProgressRows((rows) =>
@@ -627,7 +643,7 @@ export function LogProgressScreen({
                 </td>
 
                 <td className='px-3 py-3 align-top text-right'>
-                    {isPersonalGoalRow || isReadOnly ? null : (
+                    {isPersonalGoalRow || isProgressReadOnly ? null : (
                         <Button
                             type='button'
                             variant='destructive'
@@ -656,12 +672,16 @@ export function LogProgressScreen({
             </header>
 
             {isReadOnly ? (
-                <div
-                    className='rounded-lg border border-[rgba(64,105,124,0.3)] bg-[rgba(64,105,124,0.1)] px-4 py-3 text-center text-sm font-medium text-foreground'
-                    role='status'
-                >
+                <div className={statusBannerClassName} role='status'>
                     This campaign has ended. Your campaign information is read
                     only.
+                </div>
+            ) : null}
+
+            {!isReadOnly && progressOpensOn ? (
+                <div className={statusBannerClassName} role='status'>
+                    Reading progress opens on {progressOpensOn}. You can set
+                    your goal book on the Challenges tab now.
                 </div>
             ) : null}
 
@@ -943,7 +963,7 @@ export function LogProgressScreen({
                                     type='button'
                                     variant='outline'
                                     className='w-full sm:w-auto'
-                                    disabled={isReadOnly}
+                                    disabled={isProgressReadOnly}
                                     onClick={addProgressRow}
                                 >
                                     New Book
@@ -953,7 +973,7 @@ export function LogProgressScreen({
                                     type='button'
                                     className='w-full sm:w-auto'
                                     disabled={
-                                        isReadOnly ||
+                                        isProgressReadOnly ||
                                         !campaignParticipantId ||
                                         !hasUnsavedChanges ||
                                         isPending

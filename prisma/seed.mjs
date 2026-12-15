@@ -1,5 +1,7 @@
 import { createRequire } from 'node:module'
 
+import { assertLocalSeedTarget } from './seed-guard.mjs'
+
 const require = createRequire(import.meta.url)
 const { Algorithm, hash } = require('@node-rs/argon2')
 const { PrismaClient, Prisma } = require('@prisma/client')
@@ -36,9 +38,11 @@ function normalizeConnectionString(connectionString) {
     }
 }
 
-const adapter = new PrismaPg(
-    normalizeConnectionString(process.env.DATABASE_URL ?? localDatabaseUrl)
-)
+const databaseUrl = process.env.DATABASE_URL ?? localDatabaseUrl
+
+assertLocalSeedTarget(databaseUrl, process.env)
+
+const adapter = new PrismaPg(normalizeConnectionString(databaseUrl))
 const prisma = new PrismaClient({ adapter })
 
 const campaignScoring = {
