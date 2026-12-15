@@ -25,6 +25,7 @@ import {
     prepareChallengeCreateValues,
     prepareChallengeUpdateValues,
 } from '@/lib/challenge-admin'
+import { enrollAcceptedMembersInCampaign } from '@/lib/member-access'
 import { prisma } from '@/lib/prisma'
 
 const adminCampaignsPath = '/admin/campaigns'
@@ -294,6 +295,11 @@ export async function createCampaignAction(formData: FormData) {
             })
 
             await ensureCampaignChallengeTemplates(transaction, campaign.id)
+            await enrollAcceptedMembersInCampaign(transaction, {
+                campaignId: campaign.id,
+                now,
+                status: campaign.status,
+            })
 
             return campaign
         })
@@ -482,6 +488,7 @@ export async function updateCampaignAction(formData: FormData) {
         const formValues = parseCampaignFormValues(formData)
         const values = prepareCampaignUpdateValues({
             archivedAt: campaign.archivedAt,
+            currentEndAt: campaign.endAt,
             formValues,
             now,
             publishedAt: campaign.publishedAt,
@@ -516,6 +523,12 @@ export async function updateCampaignAction(formData: FormData) {
                     },
                     campaignId: campaign.id,
                 },
+            })
+
+            await enrollAcceptedMembersInCampaign(transaction, {
+                campaignId: campaign.id,
+                now,
+                status: values.status,
             })
         })
 

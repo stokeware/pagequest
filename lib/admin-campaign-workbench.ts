@@ -5,6 +5,8 @@ import {
     type ChallengeKind,
 } from '@prisma/client'
 
+import { formatCampaignCalendarDate } from '@/lib/campaign-dates'
+
 export type AdminCampaignChallengeSummary = {
     id: string
     kind: ChallengeKind
@@ -114,10 +116,6 @@ export function sortAdminCampaignTabs(
     })
 }
 
-export function formatCampaignDateInput(value: Date) {
-    const year = value.getUTCFullYear()
-    const month = `${value.getUTCMonth() + 1}`.padStart(2, '0')
-    const day = `${value.getUTCDate()}`.padStart(2, '0')
-
-    return `${year}-${month}-${day}`
+export function formatCampaignDateInput(value: Date, timezone: string) {
+    return formatCampaignCalendarDate(value, timezone)
 }

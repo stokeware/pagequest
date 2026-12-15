@@ -14,6 +14,9 @@ export type PersistedProgressRow = {
     rowType: 'PERSONAL_GOAL' | 'STANDARD'
 }
 
+export const workspaceSaveFailedMessage =
+    'Your changes could not be saved. Check your connection and try again. If it keeps happening, sign out and back in.'
+
 export type CampaignWorkspaceState = {
     personalGoalTitle: string
     progressRows: PersistedProgressRow[]
@@ -289,6 +292,17 @@ function getIsoDateTimeValue(value: unknown) {
     }
 
     return parsedValue.toISOString()
+}
+
+// True when the workspace records reading, not just challenge book choices such as the goal book.
+export function hasWorkspaceReadingProgress(state: CampaignWorkspaceState) {
+    return state.progressRows.some(
+        (row) =>
+            toNonNegativeNumber(row.pages) > 0 ||
+            toNonNegativeNumber(row.minutes) > 0 ||
+            row.completed ||
+            (row.rowType === 'STANDARD' && row.bookName.trim().length > 0)
+    )
 }
 
 function toNonNegativeNumber(value: string) {

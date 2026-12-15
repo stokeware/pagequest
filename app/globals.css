@@ -5,6 +5,10 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
+    /* Seasonal page backgrounds: point --page-background-image at the one for the current campaign. */
+    --library-background-image: url('/images/pagequest-library.png');
+    --library-christmas-background-image: url('/images/pagequest-library-christmas.png');
+    --page-background-image: var(--library-christmas-background-image);
     --paprika: #ca592f;
     --blue-slate: #40697c;
     --goldenrod: #daa518;
@@ -135,7 +139,7 @@ body {
             rgba(37, 22, 12, 0.34) 40%,
             rgba(12, 10, 8, 0.68) 100%
         ),
-        url('https://izsihmntzljablvq.public.blob.vercel-storage.com/images/pagequest-library.png');
+        var(--page-background-image);
     background-position: center, center, center, center;
     background-repeat: no-repeat, no-repeat, no-repeat, no-repeat;
     background-size: auto, auto, auto, cover;

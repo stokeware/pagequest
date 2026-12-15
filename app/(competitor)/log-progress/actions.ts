@@ -16,9 +16,11 @@ import { prisma } from '@/lib/prisma'
 
 import {
     campaignWorkspaceAuditAction,
+    hasWorkspaceReadingProgress,
     normalizeCampaignWorkspaceRowCompletions,
     parseCampaignWorkspaceState,
     type CampaignWorkspaceState,
+    workspaceSaveFailedMessage,
 } from './workspace-state'
 
 type SubmitLogProgressInput = {
@@ -121,6 +123,7 @@ export async function saveCampaignWorkspaceAction(
             campaign: {
                 select: {
                     endAt: true,
+                    startAt: true,
                     status: true,
                 },
             },
@@ -164,9 +167,11 @@ export async function saveCampaignWorkspaceAction(
         }
     }
 
+    const now = new Date()
+
     if (
         participant.campaign.status === 'COMPLETED' ||
-        new Date() > participant.campaign.endAt
+        now > participant.campaign.endAt
     ) {
         return {
             detail: 'campaign-ended',
@@ -178,7 +183,61 @@ export async function saveCampaignWorkspaceAction(
     const parsedWorkspaceState = parseCampaignWorkspaceState(
         input.workspaceState
     )
-    const workspaceState = await prisma.$transaction(async (transaction) => {
+
+    if (
+        now < participant.campaign.startAt &&
+        hasWorkspaceReadingProgress(parsedWorkspaceState)
+    ) {
+        return {
+            detail: 'campaign-not-started',
+            message:
+                'Reading progress opens when the campaign starts. You can save your goal book now.',
+            outcome: 'error',
+        }
+    }
+
+    try {
+        const workspaceState = await persistCampaignWorkspace({
+            actorUserId: actor.id,
+            participant,
+            workspaceState: parsedWorkspaceState,
+        })
+
+        revalidatePath('/campaign-board')
+
+        return {
+            message: 'Campaign changes saved.',
+            outcome: 'success',
+            workspaceState,
+        }
+    } catch (error) {
+        console.error('Failed to save campaign workspace', error)
+
+        return {
+            detail: 'save-failed',
+            message: workspaceSaveFailedMessage,
+            outcome: 'error',
+        }
+    }
+}
+
+async function persistCampaignWorkspace({
+    actorUserId,
+    participant,
+    workspaceState: parsedWorkspaceState,
+}: {
+    actorUserId: string
+    participant: {
+        campaignId: string
+        id: string
+        user: {
+            email: string
+            name: string | null
+        }
+    }
+    workspaceState: CampaignWorkspaceState
+}) {
+    return prisma.$transaction(async (transaction) => {
         await syncParticipantChallengeSources(transaction, {
             campaignId: participant.campaignId,
             campaignParticipantId: participant.id,
@@ -201,7 +260,7 @@ export async function saveCampaignWorkspaceAction(
         await transaction.auditLog.create({
             data: {
                 action: campaignWorkspaceAuditAction,
-                actorUserId: actor.id,
+                actorUserId,
                 campaignId: participant.campaignId,
                 campaignParticipantId: participant.id,
                 entityId: participant.id,
@@ -212,14 +271,6 @@ export async function saveCampaignWorkspaceAction(
 
         return nextWorkspaceState
     })
-
-    revalidatePath('/campaign-board')
-
-    return {
-        message: 'Campaign changes saved.',
-        outcome: 'success',
-        workspaceState,
-    }
 }
 
 function resolveLogProgressErrorMessage(error: unknown) {
